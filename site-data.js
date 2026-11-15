@@ -1,5 +1,14 @@
 window.sitePosts = [
   {
+    id: "duan-yu-xinmo",
+    url: "/articles/duan-yu-xinmo.html",
+    title: "段誉的心魔",
+    excerpt: "最近终于把《天龙八部》读完了。我还是觉得世纪新修版好，特别是金庸在后期修订中加入的许多人生感悟，尤其是对佛法的理解，着实比以前深刻了不少。这一点在段誉身上体现得特别明显。",
+    date: "2026-11-14",
+    topics: ["读书"],
+    wordCount: 3351,
+  },
+  {
     id: "midway-barber-shop-ghost-stories",
     url: "/articles/midway-barber-shop-ghost-stories.html",
     title: "“中道”理发店的鬼故事",

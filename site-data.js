@@ -1,5 +1,14 @@
 window.sitePosts = [
   {
+    id: "who-is-a-hero-shediao",
+    url: "/articles/who-is-a-hero-shediao.html",
+    title: "谁是英雄？—重读《射雕英雄传》",
+    excerpt: "以前我非常喜欢《射雕英雄传》，但随着年龄的增长，特别是在重读了《天龙八部》之后，我发现这两部小说在思想的深度和广度上还是有很大区别的。《天龙八部》更有厚度，哲理上的思考也更加深刻。",
+    date: "2026-11-28",
+    topics: ["读书"],
+    wordCount: 4180,
+  },
+  {
     id: "duan-yu-xinmo",
     url: "/articles/duan-yu-xinmo.html",
     title: "段誉的心魔",

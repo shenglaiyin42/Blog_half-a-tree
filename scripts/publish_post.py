@@ -191,6 +191,9 @@ def render_body(markdown: str) -> str:
         if not block:
             index += 1
             continue
+        if block == "<!-- BLOG_SPACIOUS_PARAGRAPHS -->":
+            index += 1
+            continue
         if block == "[[TOC]]":
             items = "".join(
                 f'<li><a href="#{section_id}">{render_inline(title)}</a></li>'
@@ -363,6 +366,7 @@ def article_cover_image(markdown: str, metadata: dict[str, object]) -> Path:
 
 def count_written_characters(markdown: str) -> int:
     """Count written characters, excluding whitespace and Markdown image/link syntax."""
+    markdown = markdown.replace("<!-- BLOG_SPACIOUS_PARAGRAPHS -->", "")
     text = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", markdown.replace("&emsp;", ""))
     text = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)
     text = re.sub(r"[*_#>`~-]", "", text)
@@ -546,6 +550,8 @@ def write_article(metadata: dict[str, object], markdown: str) -> None:
     title = html.escape(str(metadata["title"]))
     topics = "".join(f"<span># {html.escape(topic)}</span>" for topic in metadata["topics"])
     template = (ROOT / "templates/article-page.html").read_text(encoding="utf-8")
+    if "<!-- BLOG_SPACIOUS_PARAGRAPHS -->" in markdown:
+        template = template.replace('class="article-body"', 'class="article-body article-body-spacious"', 1)
     replacements = {
         "{{ARTICLE_SUMMARY}}": html.escape(str(metadata["summary"])),
         "{{ARTICLE_SHARE_METADATA}}": share_metadata(metadata),

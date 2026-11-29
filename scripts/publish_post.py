@@ -314,8 +314,17 @@ def render_body(markdown: str) -> str:
 def get_chinese_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     for font_path in CHINESE_FONT_PATHS:
         if Path(font_path).exists():
-            return ImageFont.truetype(font_path, size)
-    return ImageFont.load_default()
+            # PingFang.ttc defaults to HK, where some simplified glyphs are blank.
+            for index in range(32 if font_path.endswith(".ttc") else 1):
+                try:
+                    font = ImageFont.truetype(font_path, size, index=index)
+                except OSError:
+                    break
+                if font_path.endswith("PingFang.ttc") and font.getname()[0] != "PingFang SC":
+                    continue
+                if font.getmask("杀").getbbox() is not None:
+                    return font
+    raise ValueError("未找到能够显示简体中文的绘图字体。")
 
 
 def wrap_text(draw: ImageDraw.ImageDraw, text: str, font: ImageFont.ImageFont, width: int, lines: int) -> list[str]:
@@ -352,6 +361,9 @@ def image_source_path(source: str) -> Path:
 
 def complete_share_lines(draw, text, font, width):
     """Keep explicit line breaks and every character in custom share copy."""
+    missing = sorted({char for char in text if not char.isspace() and font.getmask(char).getbbox() is None})
+    if missing:
+        raise ValueError(f"分享文案存在空白字形：{''.join(missing)}")
     return [line for paragraph in text.split("\n")
             for line in (wrap_text(draw, paragraph, font, width, len(paragraph) + 1) if paragraph else [""])]
 

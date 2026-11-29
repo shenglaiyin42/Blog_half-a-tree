@@ -364,6 +364,7 @@ h1 em { font-family: var(--english-font); font-weight: 500; letter-spacing: .01e
   .post-card h3 { font-size: 21px; }
   .topic-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .article-shell { width: min(100% - 34px, 780px); padding-top: 34px; }
+  .article-body-spacious .article-image-half { width: 100%; }
   .article-toc ol { columns: 1; }
   .article-download { align-items: flex-start; flex-direction: column; }
   .article-table-wrap { width: calc(100vw - 20px); }

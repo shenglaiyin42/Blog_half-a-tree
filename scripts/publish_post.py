@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import html
 import json
 import re
@@ -18,6 +19,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 ROOT = Path(__file__).resolve().parents[1]
 SITE_URL = "https://halfatree.page/"
 PUBLIC_ASSET_VERSION = "pages-from-small-room-v3"
+DEFAULT_ARTICLE_FORMAT_MARKER = "<!-- BLOG_SPACIOUS_PARAGRAPHS -->"
 SECTION_NAMES = {"writing": "随笔", "essays": "文章", "arts": "艺文"}
 SECTION_KEYS = {"写作": "writing", "文章": "essays", "艺文": "arts", **{key: key for key in SECTION_NAMES}}
 EDITABLE_METADATA_FIELDS = {
@@ -28,6 +30,7 @@ EDITABLE_METADATA_FIELDS = {
     "更新于": "updated",
     "摘要": "summary",
     "名片图片": "share_image",
+    "名片文案": "share_text",
     "话题": "topics",
     "标签": "tags",
 }
@@ -172,6 +175,7 @@ def is_table_separator(line: str) -> bool:
 
 
 def render_body(markdown: str) -> str:
+    indent_paragraphs = DEFAULT_ARTICLE_FORMAT_MARKER in markdown
     lines = [line.rstrip() for line in markdown.splitlines()]
     rendered: list[str] = []
     section_ids: dict[int, str] = {}
@@ -191,7 +195,7 @@ def render_body(markdown: str) -> str:
         if not block:
             index += 1
             continue
-        if block == "<!-- BLOG_SPACIOUS_PARAGRAPHS -->":
+        if block == DEFAULT_ARTICLE_FORMAT_MARKER:
             index += 1
             continue
         if block == "[[TOC]]":
@@ -298,8 +302,9 @@ def render_body(markdown: str) -> str:
             rendered.append("<ol>" + "".join(f"<li>{render_inline(item)}</li>" for item in items) + "</ol>")
             continue
         else:
-            if block.startswith("&emsp;&emsp;"):
-                rendered.append(f'<p class="paragraph-indent">{render_inline(block[len("&emsp;&emsp;"):])}</p>')
+            if block.startswith("&emsp;&emsp;") or indent_paragraphs:
+                text = block.removeprefix("&emsp;&emsp;")
+                rendered.append(f'<p class="paragraph-indent">{render_inline(text)}</p>')
             else:
                 rendered.append(f"<p>{render_inline(block)}</p>")
         index += 1
@@ -345,6 +350,12 @@ def image_source_path(source: str) -> Path:
     return path
 
 
+def complete_share_lines(draw, text, font, width):
+    """Keep explicit line breaks and every character in custom share copy."""
+    return [line for paragraph in text.split("\n")
+            for line in (wrap_text(draw, paragraph, font, width, len(paragraph) + 1) if paragraph else [""])]
+
+
 def article_cover_image(markdown: str, metadata: dict[str, object]) -> Path:
     """Select the image for share cards without guessing among multiple images."""
     chosen = str(metadata.get("share_image", "")).strip()
@@ -366,7 +377,7 @@ def article_cover_image(markdown: str, metadata: dict[str, object]) -> Path:
 
 def count_written_characters(markdown: str) -> int:
     """Count written characters, excluding whitespace and Markdown image/link syntax."""
-    markdown = markdown.replace("<!-- BLOG_SPACIOUS_PARAGRAPHS -->", "")
+    markdown = markdown.replace(DEFAULT_ARTICLE_FORMAT_MARKER, "")
     text = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", markdown.replace("&emsp;", ""))
     text = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)
     text = re.sub(r"[*_#>`~-]", "", text)
@@ -386,7 +397,9 @@ def adaptive_image_panel(path: Path, size: tuple[int, int], overlay: tuple[int, 
 
 
 def share_image_url(metadata: dict[str, object]) -> str:
-    return f"{SITE_URL}public/media/share/{metadata['slug']}.jpg?v={PUBLIC_ASSET_VERSION}"
+    copy = str(metadata.get("share_text", ""))
+    version = hashlib.sha256(copy.encode("utf-8")).hexdigest()[:12] if copy else PUBLIC_ASSET_VERSION
+    return f"{SITE_URL}public/media/share/{metadata['slug']}.jpg?v={version}"
 
 
 def article_label(metadata: dict[str, object]) -> str:
@@ -409,23 +422,36 @@ def write_share_card(metadata: dict[str, object], cover_image: Path) -> None:
     muted = (88, 98, 90, 255)
     accent = (105, 121, 107, 255)
     label_font = get_chinese_font(22)
-    title_font = get_chinese_font(48)
+    custom_copy = str(metadata.get("share_text", "")).replace("\\n", "\n")
+    title_font = get_chinese_font(42 if custom_copy else 48)
     summary_font = get_chinese_font(25)
     footer_font = get_chinese_font(23)
 
     draw.text((70, 65), f"{article_label(metadata)}  ·  半棵斋", font=label_font, fill=accent)
     title_lines = wrap_text(draw, str(metadata["title"]), title_font, 630, 3)
-    title_y = 132
+    title_y = 112 if custom_copy else 132
     for line in title_lines:
         draw.text((70, title_y), line, font=title_font, fill=ink)
-        title_y += 67
+        title_y += 55 if custom_copy else 67
 
-    draw.line((70, 360, 650, 360), fill=(208, 208, 200, 255), width=2)
-    summary_lines = wrap_text(draw, str(metadata["summary"]), summary_font, 575, 3)
-    summary_y = 388
+    divider_y = title_y + 16 if custom_copy else 360
+    draw.line((70, divider_y, 650, divider_y), fill=(208, 208, 200, 255), width=2)
+    summary_y = divider_y + 22 if custom_copy else 388
+    summary_step = 38
+    if custom_copy:
+        for size in range(25, 17, -1):
+            summary_font = get_chinese_font(size)
+            summary_lines = complete_share_lines(draw, custom_copy, summary_font, 630)
+            summary_step = round(size * 1.35)
+            if summary_y + len(summary_lines) * summary_step <= 526:
+                break
+        else:
+            raise ValueError("名片文案过长，无法完整排入分享卡片。")
+    else:
+        summary_lines = wrap_text(draw, str(metadata["summary"]), summary_font, 575, 3)
     for line in summary_lines:
         draw.text((70, summary_y), line, font=summary_font, fill=muted)
-        summary_y += 38
+        summary_y += summary_step
 
     draw.text((70, 548), "半棵斋｜Half a Tree", font=footer_font, fill=ink)
     draw.text((70, 582), "Pages from a small room", font=label_font, fill=muted)
@@ -474,17 +500,25 @@ def write_moments_poster(metadata: dict[str, object], cover_image: Path) -> None
     draw.text((62, title_y + 4), "半棵斋｜Half a Tree", font=brand_font, fill=accent)
     divider_y = max(815, title_y + 48)
     draw.line((62, divider_y, 1018, divider_y), fill=(211, 210, 202), width=2)
-    summary_lines = wrap_text(draw, str(metadata["summary"]), summary_font, 640, 4)
+    custom_copy = str(metadata.get("share_text", "")).replace("\\n", "\n")
+    summary_lines = (complete_share_lines(draw, custom_copy, summary_font, 935) if custom_copy
+                     else wrap_text(draw, str(metadata["summary"]), summary_font, 640, 4))
     summary_y = divider_y + 34
+    qr_y = summary_y + len(summary_lines) * 43 + 36 if custom_copy else 930
+    if custom_copy and qr_y + 270 > poster.height:
+        expanded = Image.new("RGB", (poster.width, qr_y + 270), (250, 249, 244))
+        expanded.paste(poster, (0, 0))
+        poster = expanded
+        draw = ImageDraw.Draw(poster)
     for line in summary_lines:
         draw.text((62, summary_y), line, font=summary_font, fill=muted)
         summary_y += 43
 
     qr = fetch_article_qr(f"{SITE_URL}articles/{metadata['slug']}.html")
     qr = qr.resize((230, 230), Image.Resampling.NEAREST)
-    poster.paste(qr, (786, 930))
-    draw.text((62, 1045), "扫码阅读全文", font=hint_font, fill=ink)
-    draw.text((62, 1085), "或打开链接访问半棵斋", font=hint_font, fill=muted)
+    poster.paste(qr, (786, qr_y))
+    draw.text((62, qr_y + 115), "扫码阅读全文", font=hint_font, fill=ink)
+    draw.text((62, qr_y + 155), "或打开链接访问半棵斋", font=hint_font, fill=muted)
 
     poster.save(
         POSTER_IMAGE_DIR / f"{metadata['slug']}.jpg",
@@ -550,7 +584,7 @@ def write_article(metadata: dict[str, object], markdown: str) -> None:
     title = html.escape(str(metadata["title"]))
     topics = "".join(f"<span># {html.escape(topic)}</span>" for topic in metadata["topics"])
     template = (ROOT / "templates/article-page.html").read_text(encoding="utf-8")
-    if "<!-- BLOG_SPACIOUS_PARAGRAPHS -->" in markdown:
+    if DEFAULT_ARTICLE_FORMAT_MARKER in markdown:
         template = template.replace('class="article-body"', 'class="article-body article-body-spacious"', 1)
     replacements = {
         "{{ARTICLE_SUMMARY}}": html.escape(str(metadata["summary"])),

@@ -18,8 +18,10 @@
   const blueskyUrl = new URL("https://bsky.app/intent/compose");
   blueskyUrl.searchParams.set("text", shareText);
   const articleSlug = new URL(pageUrl).pathname.split("/articles/").pop()?.replace(/\.html$/, "");
+  const shareImage = document.querySelector('meta[property="og:image"]')?.content;
+  const imageVersion = shareImage ? new URL(shareImage, pageUrl).searchParams.get("v") : null;
   const posterUrl = articleSlug
-    ? new URL(`public/media/posters/${articleSlug}.jpg?v=pages-from-small-room-v3`, publicSiteBase).href
+    ? new URL(`public/media/posters/${articleSlug}.jpg?v=${encodeURIComponent(imageVersion || "pages-from-small-room-v3")}`, publicSiteBase).href
     : null;
 
   const sharePanel = document.createElement("section");

@@ -398,8 +398,25 @@ def adaptive_image_panel(path: Path, size: tuple[int, int], overlay: tuple[int, 
 
 def share_image_url(metadata: dict[str, object]) -> str:
     copy = str(metadata.get("share_text", ""))
-    version = hashlib.sha256(copy.encode("utf-8")).hexdigest()[:12] if copy else PUBLIC_ASSET_VERSION
+    if copy:
+        digest = hashlib.sha256(copy.encode("utf-8"))
+        for folder in (SHARE_IMAGE_DIR, POSTER_IMAGE_DIR):
+            path = folder / f"{metadata['slug']}.jpg"
+            if path.is_file():
+                digest.update(path.read_bytes())
+        version = digest.hexdigest()[:12]
+    else:
+        version = PUBLIC_ASSET_VERSION
     return f"{SITE_URL}public/media/share/{metadata['slug']}.jpg?v={version}"
+
+
+def version_page_assets(page: str) -> str:
+    """Invalidate browser caches whenever the shared script or stylesheet changes."""
+    for filename in ("article-share.js", "styles.css"):
+        version = hashlib.sha256((ROOT / filename).read_bytes()).hexdigest()[:12]
+        pattern = rf'((?:src|href)="(?:\.\./|/){re.escape(filename)})(?:\?[^"\s]*)?"'
+        page = re.sub(pattern, lambda match: f'{match.group(1)}?v={version}"', page)
+    return page
 
 
 def article_label(metadata: dict[str, object]) -> str:
@@ -473,6 +490,7 @@ def fetch_article_qr(url: str) -> Image.Image:
 def write_moments_poster(metadata: dict[str, object], cover_image: Path) -> None:
     """Create the vertical, QR-enabled image used for WeChat Moments sharing."""
     POSTER_IMAGE_DIR.mkdir(parents=True, exist_ok=True)
+    custom_copy = str(metadata.get("share_text", "")).replace("\\n", "\n")
     poster = Image.new("RGB", POSTER_IMAGE_SIZE, (250, 249, 244))
     hero_panel = adaptive_image_panel(cover_image, (1080, 500), (24, 34, 29, 48))
     poster.paste(hero_panel, (0, 0))
@@ -483,7 +501,7 @@ def write_moments_poster(metadata: dict[str, object], cover_image: Path) -> None
     brand_font = get_chinese_font(24)
     label_font = get_chinese_font(26)
     title_font = get_chinese_font(48)
-    summary_font = get_chinese_font(28)
+    summary_font = get_chinese_font(42 if custom_copy else 28)
     hint_font = get_chinese_font(25)
 
     section = article_label(metadata)
@@ -498,21 +516,21 @@ def write_moments_poster(metadata: dict[str, object], cover_image: Path) -> None
         title_y += 64
 
     draw.text((62, title_y + 4), "半棵斋｜Half a Tree", font=brand_font, fill=accent)
-    divider_y = max(815, title_y + 48)
+    divider_y = title_y + 64 if custom_copy else max(815, title_y + 48)
     draw.line((62, divider_y, 1018, divider_y), fill=(211, 210, 202), width=2)
-    custom_copy = str(metadata.get("share_text", "")).replace("\\n", "\n")
     summary_lines = (complete_share_lines(draw, custom_copy, summary_font, 935) if custom_copy
                      else wrap_text(draw, str(metadata["summary"]), summary_font, 640, 4))
     summary_y = divider_y + 34
-    qr_y = summary_y + len(summary_lines) * 43 + 36 if custom_copy else 930
+    summary_step = 62 if custom_copy else 43
+    qr_y = summary_y + len(summary_lines) * summary_step + 36 if custom_copy else 930
     if custom_copy and qr_y + 270 > poster.height:
         expanded = Image.new("RGB", (poster.width, qr_y + 270), (250, 249, 244))
         expanded.paste(poster, (0, 0))
         poster = expanded
         draw = ImageDraw.Draw(poster)
     for line in summary_lines:
-        draw.text((62, summary_y), line, font=summary_font, fill=muted)
-        summary_y += 43
+        draw.text((62, summary_y), line, font=summary_font, fill=ink if custom_copy else muted)
+        summary_y += summary_step
 
     qr = fetch_article_qr(f"{SITE_URL}articles/{metadata['slug']}.html")
     qr = qr.resize((230, 230), Image.Resampling.NEAREST)
@@ -564,7 +582,7 @@ def refresh_share_metadata(metadata: dict[str, object]) -> None:
         updated, replacements = re.subn(description, r"\1\n    " + metadata_block, page, count=1)
         if replacements != 1:
             raise ValueError(f"Cannot find description metadata in {page_path}")
-    page_path.write_text(updated, encoding="utf-8")
+    page_path.write_text(version_page_assets(updated), encoding="utf-8")
 
 
 def write_article(metadata: dict[str, object], markdown: str) -> None:
@@ -599,7 +617,7 @@ def write_article(metadata: dict[str, object], markdown: str) -> None:
     }
     for key, value in replacements.items():
         template = template.replace(key, value)
-    (ROOT / "articles" / f"{slug}.html").write_text(template, encoding="utf-8")
+    (ROOT / "articles" / f"{slug}.html").write_text(version_page_assets(template), encoding="utf-8")
     redirect_dir = ROOT / "articles" / slug
     redirect_dir.mkdir(exist_ok=True)
     (redirect_dir / "index.html").write_text(

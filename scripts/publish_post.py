@@ -213,10 +213,10 @@ def render_body(markdown: str) -> str:
         if block.startswith("# "):
             index += 1
             continue
-        image_match = re.fullmatch(r"!\[(.*?)\]\((.*?)\)(?:\{\.half\})?", block)
+        image_match = re.fullmatch(r"!\[(.*?)\]\((.*?)\)(?:\{\.(half|three-quarter)\})?", block)
         if image_match:
-            alt, source = image_match.groups()
-            figure_class = "article-image article-image-half" if block.endswith("{.half}") else "article-image"
+            alt, source, size = image_match.groups()
+            figure_class = f"article-image article-image-{size}" if size else "article-image"
             caption = ""
             if index + 1 < len(lines) and lines[index + 1].strip().startswith("图片来源："):
                 caption = (
@@ -390,7 +390,7 @@ def article_cover_image(markdown: str, metadata: dict[str, object]) -> Path:
 def count_written_characters(markdown: str) -> int:
     """Count written characters, excluding whitespace and Markdown image/link syntax."""
     markdown = markdown.replace(DEFAULT_ARTICLE_FORMAT_MARKER, "")
-    text = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", markdown.replace("&emsp;", ""))
+    text = re.sub(r"!\[[^\]]*\]\([^)]*\)(?:\{\.(?:half|three-quarter)\})?", "", markdown.replace("&emsp;", ""))
     text = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)
     text = re.sub(r"[*_#>`~-]", "", text)
     return len(re.sub(r"\s+", "", text))

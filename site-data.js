@@ -1,5 +1,14 @@
 window.sitePosts = [
   {
+    id: "terence-tao-daily-show",
+    url: "/articles/terence-tao-daily-show.html",
+    title: "看 Terence Tao 脱口秀采访有感",
+    excerpt: "这两天，Terence Tao（陶哲轩）参加了 The Daily Show，介绍了他的新书《数学六要义》（Six Math Essentials），也谈到了 AI、美国的科研和创新环境、国家竞争力、加密货币、移民等各种问题。",
+    date: "2026-12-11",
+    topics: ["随笔"],
+    wordCount: 995,
+  },
+  {
     id: "who-is-a-hero-shediao",
     url: "/articles/who-is-a-hero-shediao.html",
     title: "谁是英雄？—重读《射雕英雄传》",

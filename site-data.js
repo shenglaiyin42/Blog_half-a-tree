@@ -6,7 +6,7 @@ window.sitePosts = [
     excerpt: "读完《神雕侠侣》，觉得金庸先生在全书结尾安排的第三次华山论剑非常有意思。结合《射雕英雄传》里的前两次华山论剑来看，这三次论剑的变化颇有些现实讽刺意味。",
     date: "2026-12-14",
     topics: ["读书"],
-    wordCount: 1733,
+    wordCount: 1741,
   },
   {
     id: "shendiao-childhood-and-character",

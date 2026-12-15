@@ -1,5 +1,14 @@
 window.sitePosts = [
   {
+    id: "shendiao-childhood-and-character",
+    url: "/articles/shendiao-childhood-and-character.html",
+    title: "《神雕侠侣》中的童年与底色",
+    excerpt: "如果说《神雕侠侣》的后半部主要讲的是情爱，讲的是杨过和小龙女这对天残地缺的情侣之间不断经历波折的感情（很多波折都有点牵强，完全没必要），那么前半部在我看来更像是一部原生家庭教育的启示录。",
+    date: "2026-12-14",
+    topics: ["读书"],
+    wordCount: 2881,
+  },
+  {
     id: "terence-tao-daily-show",
     url: "/articles/terence-tao-daily-show.html",
     title: "看 Terence Tao 脱口秀采访有感",
